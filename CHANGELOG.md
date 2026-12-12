@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- Docker and Compose deployment, plus a Helm chart and Argo CD example for home GitOps.
+
 ## [v2026.15] - 2026-09-12
 
 ### Added

@@ -1,0 +1,13 @@
+image:
+  repository: ghcr.io/bilbilivo/championship-squares
+  # Supply the published image digest in the deployment values.
+  digest: ""
+imagePullSecrets: []
+nodeSelector: {}
+persistence:
+  size: 1Gi
+  # Omit to use the cluster default StorageClass.
+  storageClassName: null
+service:
+  type: ClusterIP
+  nodePort: null

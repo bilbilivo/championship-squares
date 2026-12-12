@@ -164,60 +164,85 @@ Multiple workers would require shared state and a shared notification broker.
 
 ## Docker Deployment
 
-### Dockerfile
-
-Create `Dockerfile` in project root:
-
-```dockerfile
-FROM python:3.10-slim
-
-WORKDIR /app
-
-COPY pyproject.toml .
-RUN pip install --no-cache-dir .
-
-COPY . .
-
-EXPOSE 8080
-
-CMD ["python", "app.py"]
-```
-
-### Build and Run
+From the repository root, run:
 
 ```bash
-# Build image
-docker build -t championship-squares:latest .
-
-# Run container
-docker run -d \
-  -p 8080:8080 \
-  -v $(pwd)/game_state.db:/app/game_state.db \
-  --name championship-squares \
-  championship-squares:latest
+docker compose up -d --build
 ```
 
-**Docker Compose** (`docker-compose.yml`):
+Open `http://127.0.0.1:8080/`. For LAN play, bind to the Docker host's private
+LAN IPv4 address (replace the example), then open that address in the browser
+before generating the network QR code.
+
+```bash
+SQUARES_BIND_IP=192.168.1.50 docker compose up -d --build
+```
+
+Choose a port mapping only reachable from your trusted LAN. The image runs the
+same Waitress entry point and includes `cloudflared` for player-only Quick Tunnels.
+
+To run the image without Compose:
+
+```bash
+docker build -t championship-squares .
+docker run -d --init --restart unless-stopped --name championship-squares \
+  -p 127.0.0.1:8080:8080 -v championship-squares-data:/data championship-squares
+```
+
+Back up the entire `/data` volume while the app is stopped. It contains
+`game_state.db` and `.flask-secret`. To move an existing game, stop the old server
+and copy both files into the destination volume before starting the container.
+The files and directory must be writable by container UID/GID `10001:10001`.
+Keep the signing key private. Avoid `docker compose down --volumes` when retaining
+the game.
+
+## Home GitOps (Argo CD)
+
+The Container workflow builds and smoke-tests the image, then publishes Linux
+amd64 and arm64 builds to `ghcr.io/bilbilivo/championship-squares` on qualifying
+pushes to `main` or a manual run from `main`. Copy the image digest from the job
+summary into the deployment values.
+
+Use [the Argo CD Application example](deploy/home-gitops-application.yaml) in
+`home-gitops/configurations/applications/championship-squares.yaml`. It uses
+the same Helm chart and external values pattern as the TabloTV Application.
+Add the destination namespace and an AppProject in the home cluster configuration
+that permits both source repositories and that destination. If the GHCR package
+is private, provision a package pull secret in the destination namespace and
+reference it in `imagePullSecrets`.
+
+Start with `home-gitops/values/championship-squares/prod.yaml`:
 
 ```yaml
-version: '3.8'
-
-services:
-  app:
-    build: .
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./game_state.db:/app/game_state.db
-    restart: unless-stopped
-    environment:
-      - FLASK_ENV=production
+image:
+  digest: sha256:REPLACE_WITH_PUBLISHED_DIGEST
+# For a private package, uncomment and use your namespace's pull secret.
+# imagePullSecrets:
+#   - name: ghcr-readonly
 ```
 
-Run with:
-```bash
-docker-compose up -d
+Manually sync the app in Argo CD. The chart uses a single replica, replaces it
+before starting its successor, and stores the game and signing key on a retained
+PVC. Set `persistence.storageClassName` and `nodeSelector` if you need to select
+storage and a node explicitly. With local storage, the volume stays on its node.
+
+For initial testing, use
+`kubectl -n championship-squares port-forward svc/championship-squares 8080:8080`
+and open `http://127.0.0.1:8080/`. For direct LAN play, add the following values.
+Choose an unused NodePort and restrict access to your trusted LAN at the node
+firewall. Use the private IP of the node running the pod, for example
+`http://192.168.1.50:30072/`. Keep the namespace and cluster network trusted
+as well, since cluster clients may be able to reach the app.
+
+```yaml
+service:
+  type: NodePort
+  nodePort: 30072
 ```
+
+The NodePort preserves client source addresses. Anyone who can reach the app
+over the trusted network can select ADMIN. Keep access direct on the LAN and
+use the built-in Quick Tunnel for public player links.
 
 ---
 

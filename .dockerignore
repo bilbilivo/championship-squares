@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!pyproject.toml
+!README.md
+!LICENSE
+!app.py
+!config.py
+!database.py
+!static/
+!static/**
+!templates/
+!templates/**

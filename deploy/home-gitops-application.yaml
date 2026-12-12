@@ -1,0 +1,23 @@
+# Example for configurations/applications/championship-squares.yaml in home-gitops.
+# Create the destination namespace and grant access through the named AppProject.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: championship-squares
+  namespace: argocd
+spec:
+  project: championship-squares
+  sources:
+    - repoURL: git@github.com:bilbilivo/championship-squares.git
+      targetRevision: main
+      path: charts/championship-squares
+      helm:
+        releaseName: championship-squares
+        valueFiles:
+          - $values/values/championship-squares/prod.yaml
+    - repoURL: git@github.com:bilbilivo/home-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: championship-squares

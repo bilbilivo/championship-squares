@@ -100,6 +100,12 @@ other devices to the same Wi-Fi or local network and scan with their camera.
 When opened through localhost, the app detects the host PC's network address
 (for example, `http://192.168.1.175:8080/`). The QR code is generated locally.
 
+## Docker and Home GitOps
+
+Run `docker compose up -d --build` and open `http://127.0.0.1:8080/`.
+The [deployment guide](DEPLOYMENT.md#docker-deployment) covers LAN access,
+persistent game data, and the [Helm chart for Argo CD](DEPLOYMENT.md#home-gitops-argo-cd).
+
 ## Remote player links (free)
 
 For an occasional remote game, install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)

@@ -2,9 +2,11 @@
 # Copyright (c) 2025 Stephane Belliveau
 import sqlite3
 import hashlib
+import os
+from pathlib import Path
 from config import config
 
-DB_PATH = config.base_dir / 'game_state.db'
+DB_PATH = Path(os.environ.get('SQUARES_DATA_DIR', config.base_dir)) / 'game_state.db'
 
 def get_db():
     conn = sqlite3.connect(DB_PATH)
