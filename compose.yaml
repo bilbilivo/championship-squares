@@ -1,0 +1,12 @@
+services:
+  squares:
+    build: .
+    init: true
+    ports:
+      - "${SQUARES_BIND_IP:-127.0.0.1}:8080:8080"
+    volumes:
+      - squares-data:/data
+    restart: unless-stopped
+
+volumes:
+  squares-data:

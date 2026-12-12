@@ -1,0 +1,67 @@
+name: Container
+on:
+  pull_request:
+    paths: &container_paths
+      - .github/workflows/container.yml
+      - .dockerignore
+      - Dockerfile
+      - compose.yaml
+      - app.py
+      - config.py
+      - database.py
+      - pyproject.toml
+      - README.md
+      - LICENSE
+      - static/**
+      - templates/**
+  push:
+    branches: [main]
+    paths: *container_paths
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/bilbilivo/championship-squares
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up --build --wait
+      - run: |
+          curl --fail --silent --show-error http://127.0.0.1:8080/ -o /dev/null
+          docker compose exec -T squares cloudflared --version
+          docker compose exec -T squares test -s /data/.flask-secret
+          docker compose exec -T squares test -s /data/game_state.db
+      - name: Verify state survives container replacement
+        run: |
+          state_before=$(docker compose exec -T squares sha256sum /data/game_state.db /data/.flask-secret)
+          docker compose up --force-recreate --wait
+          state_after=$(docker compose exec -T squares sha256sum /data/game_state.db /data/.flask-secret)
+          test "$state_before" = "$state_after"
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down --volumes
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --push \
+            --tag "$IMAGE:sha-$GITHUB_SHA" --metadata-file /tmp/squares-image.json .
+          jq -r '"Image digest: " + ."containerimage.digest"' /tmp/squares-image.json >> "$GITHUB_STEP_SUMMARY"
