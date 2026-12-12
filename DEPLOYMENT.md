@@ -225,6 +225,8 @@ Manually sync the app in Argo CD. The chart uses a single replica, replaces it
 before starting its successor, and stores the game and signing key on a retained
 PVC. Set `persistence.storageClassName` and `nodeSelector` if you need to select
 storage and a node explicitly. With local storage, the volume stays on its node.
+Set `persistence.enabled: false` to start with a fresh game on each new pod.
+This uses pod-local storage for the database and signing key.
 
 For initial testing, use
 `kubectl -n championship-squares port-forward svc/championship-squares 8080:8080`
