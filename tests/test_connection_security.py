@@ -81,6 +81,29 @@ def test_lan_proxy_requires_trusted_peer_and_lan_client(app, monkeypatch, peer, 
     assert response.status_code == status
 
 
+def test_lan_proxy_https_sets_secure_cookies_and_https_urls(app, monkeypatch):
+    from ipaddress import ip_network
+    import app as game
+
+    monkeypatch.setattr(game, 'LAN_PROXY_HOST', 'squares.home.example')
+    monkeypatch.setattr(game, 'LAN_PROXY_HTTPS', True)
+    monkeypatch.setattr(game, 'LAN_PROXY_NETWORKS', (ip_network('10.42.0.0/16'),))
+    monkeypatch.setattr(game, 'LAN_CLIENT_NETWORKS', (ip_network('192.168.1.0/24'),))
+    device = raw(app)
+    device.environ_base['REMOTE_ADDR'] = '10.42.0.5'
+    proxy_headers = {'X-Real-IP': '192.168.1.20'}
+    backend = 'http://squares.home.example'
+    origin = 'https://squares.home.example'
+    bootstrap = device.get('/api/csrf', base_url=backend, headers=proxy_headers)
+    assert 'Secure;' in bootstrap.headers['Set-Cookie']
+    login = device.post('/api/login', base_url=backend, json={'role': 'admin'},
+                        headers={**proxy_headers, 'Origin': origin,
+                                 'X-CSRF-Token': bootstrap.json['csrf_token']})
+    assert login.status_code == 200
+    join = device.get('/api/join', base_url=backend, headers=proxy_headers)
+    assert join.json['url'] == origin + '/'
+
+
 @pytest.mark.parametrize('base,peer', [
     (TUNNEL_ORIGIN, '192.168.1.20'),
     (TUNNEL_ORIGIN, '8.8.8.8'),

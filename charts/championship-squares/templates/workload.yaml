@@ -60,6 +60,8 @@ spec:
               containerPort: 8080
           {{- with .Values.lanProxy }}
           env:
+            - name: SQUARES_LAN_PROXY_HTTPS
+              value: {{ default false .https | toString | quote }}
             - name: SQUARES_LAN_PROXY_HOST
               value: {{ required "Set lanProxy.host" .host | quote }}
             - name: SQUARES_LAN_PROXY_NETWORKS

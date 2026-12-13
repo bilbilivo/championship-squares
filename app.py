@@ -62,6 +62,7 @@ def configured_networks(name):
 
 
 LAN_PROXY_HOST = os.environ.get('SQUARES_LAN_PROXY_HOST', '').lower().rstrip('.')
+LAN_PROXY_HTTPS = os.environ.get('SQUARES_LAN_PROXY_HTTPS') == 'true'
 LAN_PROXY_NETWORKS = configured_networks('SQUARES_LAN_PROXY_NETWORKS')
 LAN_CLIENT_NETWORKS = configured_networks('SQUARES_LAN_CLIENT_NETWORKS')
 
@@ -186,13 +187,24 @@ def local_address(value):
     return address_in_networks(value, LOCAL_NETWORKS)
 
 
+def is_lan_proxy_request():
+    return (bool(LAN_PROXY_HOST) and request_hostname() == LAN_PROXY_HOST and
+            address_in_networks(request.remote_addr or '', LAN_PROXY_NETWORKS) and
+            address_in_networks(request.headers.get('X-Real-IP', ''), LAN_CLIENT_NETWORKS))
+
+
+def external_host_url():
+    if LAN_PROXY_HTTPS and is_lan_proxy_request():
+        return urlsplit(request.host_url)._replace(scheme='https').geturl()
+    return request.host_url
+
+
 def is_local_request():
     host = request_hostname()
     if is_tunnel_request():
         return False
     if host == LAN_PROXY_HOST and LAN_PROXY_HOST:
-        return (address_in_networks(request.remote_addr or '', LAN_PROXY_NETWORKS) and
-                address_in_networks(request.headers.get('X-Real-IP', ''), LAN_CLIENT_NETWORKS))
+        return is_lan_proxy_request()
     local_names = {'localhost', socket.gethostname().lower(), socket.getfqdn().lower()}
     return (local_address(request.remote_addr or '') and
             (local_address(host) or host in local_names or host == '0.0.0.0'))
@@ -206,7 +218,7 @@ def csrf_token():
 
 class ConnectionSessionInterface(SecureCookieSessionInterface):
     def get_cookie_secure(self, app):
-        return is_tunnel_request() or request.is_secure
+        return is_tunnel_request() or request.is_secure or (LAN_PROXY_HTTPS and is_lan_proxy_request())
 
 
 app.session_interface = ConnectionSessionInterface()
@@ -301,7 +313,7 @@ def protect_request():
         if not expected or not hmac.compare_digest(supplied.encode(), expected.encode()):
             return jsonify(error='SESSION CHANGED — RETRY'), 403
         origin = request.headers.get('Origin')
-        expected_origin = tunnel.url if is_tunnel_request() else request.host_url.rstrip('/')
+        expected_origin = tunnel.url if is_tunnel_request() else external_host_url().rstrip('/')
         if origin and origin != expected_origin:
             return jsonify(error='INVALID REQUEST ORIGIN'), 403
 
@@ -702,14 +714,15 @@ def index():
 
 def network_join_url():
     """Replace loopback URLs with the server's LAN address for nearby players."""
-    parts = urlsplit(request.host_url)
+    host_url = external_host_url()
+    parts = urlsplit(host_url)
     hostname = parts.hostname
     try:
         local_only = ip_address(hostname).is_loopback or ip_address(hostname).is_unspecified
     except ValueError:
         local_only = hostname == 'localhost' or hostname.endswith('.localhost')
     if not local_only:
-        return request.host_url
+        return host_url
 
     candidates = []
     try:
