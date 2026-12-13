@@ -56,6 +56,16 @@ LOCAL_NETWORKS = tuple(ip_network(net) for net in (
 ))
 
 
+def configured_networks(name):
+    return tuple(ip_network(network.strip()) for network in os.environ.get(name, '').split(',')
+                 if network.strip())
+
+
+LAN_PROXY_HOST = os.environ.get('SQUARES_LAN_PROXY_HOST', '').lower().rstrip('.')
+LAN_PROXY_NETWORKS = configured_networks('SQUARES_LAN_PROXY_NETWORKS')
+LAN_CLIENT_NETWORKS = configured_networks('SQUARES_LAN_CLIENT_NETWORKS')
+
+
 class TunnelManager:
     """Own one Quick Tunnel; keep its ingress distinguishable from LAN requests."""
     def __init__(self):
@@ -162,20 +172,29 @@ def is_tunnel_request():
     return request_hostname() == TUNNEL_HOST and loopback_address(request.remote_addr or '')
 
 
-def local_address(value):
+def address_in_networks(value, networks):
     try:
         address = ip_address(value)
         if getattr(address, 'ipv4_mapped', None):
             address = address.ipv4_mapped
-        return any(address in network for network in LOCAL_NETWORKS)
+        return any(address in network for network in networks)
     except ValueError:
         return False
 
 
+def local_address(value):
+    return address_in_networks(value, LOCAL_NETWORKS)
+
+
 def is_local_request():
     host = request_hostname()
+    if is_tunnel_request():
+        return False
+    if host == LAN_PROXY_HOST and LAN_PROXY_HOST:
+        return (address_in_networks(request.remote_addr or '', LAN_PROXY_NETWORKS) and
+                address_in_networks(request.headers.get('X-Real-IP', ''), LAN_CLIENT_NETWORKS))
     local_names = {'localhost', socket.gethostname().lower(), socket.getfqdn().lower()}
-    return (not is_tunnel_request() and local_address(request.remote_addr or '') and
+    return (local_address(request.remote_addr or '') and
             (local_address(host) or host in local_names or host == '0.0.0.0'))
 
 

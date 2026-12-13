@@ -58,6 +58,15 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          {{- with .Values.lanProxy }}
+          env:
+            - name: SQUARES_LAN_PROXY_HOST
+              value: {{ required "Set lanProxy.host" .host | quote }}
+            - name: SQUARES_LAN_PROXY_NETWORKS
+              value: {{ required "Set lanProxy.proxyNetworks" .proxyNetworks | quote }}
+            - name: SQUARES_LAN_CLIENT_NETWORKS
+              value: {{ required "Set lanProxy.clientNetworks" .clientNetworks | quote }}
+          {{- end }}
           readinessProbe:
             httpGet:
               path: /
