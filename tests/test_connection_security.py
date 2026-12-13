@@ -63,6 +63,24 @@ def test_forged_forwarding_cannot_create_local_access(app, base, peer):
     assert response.status_code == 403
 
 
+@pytest.mark.parametrize('peer,client_ip,status', [
+    ('10.42.0.5', '192.168.1.20', 200),
+    ('10.42.0.5', '203.0.113.20', 403),
+    ('10.42.0.5', '', 403),
+    ('192.168.1.20', '192.168.1.20', 403),
+])
+def test_lan_proxy_requires_trusted_peer_and_lan_client(app, monkeypatch, peer, client_ip, status):
+    from ipaddress import ip_network
+    import app as game
+
+    monkeypatch.setattr(game, 'LAN_PROXY_HOST', 'squares.home.example')
+    monkeypatch.setattr(game, 'LAN_PROXY_NETWORKS', (ip_network('10.42.0.0/16'),))
+    monkeypatch.setattr(game, 'LAN_CLIENT_NETWORKS', (ip_network('192.168.1.0/24'),))
+    response = raw(app).get('/api/csrf', base_url='http://squares.home.example',
+                            environ_overrides={'REMOTE_ADDR': peer}, headers={'X-Real-IP': client_ip})
+    assert response.status_code == status
+
+
 @pytest.mark.parametrize('base,peer', [
     (TUNNEL_ORIGIN, '192.168.1.20'),
     (TUNNEL_ORIGIN, '8.8.8.8'),

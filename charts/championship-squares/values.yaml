@@ -13,3 +13,4 @@ persistence:
 service:
   type: ClusterIP
   nodePort: null
+lanProxy: {}
