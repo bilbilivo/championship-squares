@@ -2,4 +2,4 @@ apiVersion: v2
 name: championship-squares
 description: Single-instance Championship Squares server for a trusted LAN
 type: application
-version: 0.1.2
+version: 0.1.3

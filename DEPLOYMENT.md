@@ -149,14 +149,16 @@ can erase the address information used to enforce it. Public remote access is
 supported only through the built-in player-only Cloudflare Quick Tunnel described in
 `CLOUDFLARE.md`.
 
-A private HTTP ingress can opt in to a single LAN hostname. Configure
+A private ingress can opt in to a single LAN hostname. Configure
 `SQUARES_LAN_PROXY_HOST`, `SQUARES_LAN_PROXY_NETWORKS`, and
 `SQUARES_LAN_CLIENT_NETWORKS` (comma-separated CIDRs for the two network
 settings). In Helm, set `lanProxy.host`, `lanProxy.proxyNetworks`, and
 `lanProxy.clientNetworks`. Restrict backend access to your proxy with a
 NetworkPolicy, and have the proxy overwrite `X-Real-IP` from the actual client
 connection and enforce the trusted LAN CIDR before forwarding. Use a
-source-preserving ingress endpoint and an internal backend Service.
+source-preserving ingress endpoint and an internal backend Service. For TLS
+termination at the LAN proxy, set `SQUARES_LAN_PROXY_HTTPS=true` or Helm
+`lanProxy.https: true`, and redirect HTTP to HTTPS at the proxy.
 
 Multi-device play uses `/api/events` (server-sent events). Each active browser
 keeps one connection open and fetches state when a saved change is announced.
