@@ -5,6 +5,7 @@ image:
 imagePullSecrets: []
 nodeSelector: {}
 persistence:
+  existingClaim: ""
   # Use an emptyDir that starts fresh when the pod is replaced if disabled.
   enabled: true
   size: 1Gi
